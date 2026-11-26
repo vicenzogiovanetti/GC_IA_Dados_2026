@@ -1,0 +1,396 @@
+{
+  "name": "Café com Briefing",
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "triggerAtHour": 6,
+              "triggerAtMinute": 30
+            }
+          ]
+        }
+      },
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.3,
+      "position": [
+        -48,
+        -80
+      ],
+      "id": "f36a9476-2645-4cad-a24a-89133baca9ad",
+      "name": "Schedule Trigger"
+    },
+    {
+      "parameters": {
+        "chatId": "9168799907",
+        "text": "={{ $json.chunk }}",
+        "additionalFields": {
+          "disable_web_page_preview": false
+        }
+      },
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        1504,
+        80
+      ],
+      "id": "96f2d299-6c74-4e2a-9648-76f6a8fd3a1b",
+      "name": "Send a text message",
+      "webhookId": "ba6b2b23-521e-45f0-a205-e33392f2171f",
+      "credentials": {
+        "telegramApi": {
+          "id": "M2xmucKZHnQuICOx",
+          "name": "Telegram account 5"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "url": "https://olinda.bcb.gov.br/olinda/servico/Expectativas/versao/v1/odata/ExpectativasMercadoAnuais",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "$format",
+              "value": "json"
+            },
+            {
+              "name": "$top",
+              "value": "40"
+            },
+            {
+              "name": "$orderby",
+              "value": "Data desc"
+            },
+            {
+              "name": "$select",
+              "value": "Indicador,Data,DataReferencia,Mediana"
+            },
+            {
+              "name": "$filter",
+              "value": "(Indicador eq 'IPCA' or Indicador eq 'PIB Total' or Indicador eq 'Selic') and baseCalculo eq 0"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        256,
+        208
+      ],
+      "id": "a1ec6973-0acb-4bab-82be-e4fd8b552984",
+      "name": "6 Focus"
+    },
+    {
+      "parameters": {
+        "numberInputs": 4
+      },
+      "type": "n8n-nodes-base.merge",
+      "typeVersion": 3.2,
+      "position": [
+        800,
+        -224
+      ],
+      "id": "c0887818-3347-4f2d-8459-13cf0b0cb395",
+      "name": "Merge"
+    },
+    {
+      "parameters": {
+        "jsCode": "const feeds = [\n  'https://agenciabrasil.ebc.com.br/rss/economia/feed.xml',\n  'https://agenciabrasil.ebc.com.br/rss/politica/feed.xml',\n  'https://g1.globo.com/rss/g1/economia/',\n  'https://feeds.bbci.co.uk/news/world/rss.xml',\n  'https://news.google.com/rss/search?q=guerra+OR+geopolitica&hl=pt-BR&gl=BR&ceid=BR:pt-419'\n];\nreturn feeds.map(url => ({ json: { url } }));"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        160,
+        -208
+      ],
+      "id": "7707ed3d-900d-4994-85a5-2a34b54bed9f",
+      "name": "2 Code"
+    },
+    {
+      "parameters": {
+        "url": "={{ $json.url }}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.rssFeedRead",
+      "typeVersion": 1.2,
+      "position": [
+        320,
+        -304
+      ],
+      "id": "d6ebe829-56dc-4c72-9af9-2ac50e0cd9e8",
+      "name": "3 RSS Read",
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "jsCode": "const limite = Date.now() - 24 * 60 * 60 * 1000;\nconst vistos = new Set();\n\nreturn $input.all()\n  .map(i => i.json)\n  .filter(n => n.title && n.link)\n  .filter(n => {\n    const d = new Date(n.pubDate).getTime();\n    return !isNaN(d) && d >= limite;\n  })\n  .filter(n => {\n    if (vistos.has(n.link)) return false;\n    vistos.add(n.link);\n    return true;\n  })\n  .sort((a, b) => new Date(b.pubDate) - new Date(a.pubDate))\n  .slice(0, 25)\n  .map(n => ({ json: { title: n.title, link: n.link, pubDate: n.pubDate, contentSnippet: String(n.contentSnippet || '').slice(0, 300) } }));"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        528,
+        -304
+      ],
+      "id": "1a2b25be-f190-429d-94ca-77929dbb0017",
+      "name": "4 Filtro"
+    },
+    {
+      "parameters": {
+        "jsCode": "const hoje = $now.setZone('America/Sao_Paulo').toFormat('dd/MM/yyyy');\n\n// Notícias (4 Filtro)\nconst noticias = $('4 Filtro').all()\n  .map(i => i.json)\n  .map(n => `- ${n.title}${n.contentSnippet ? ' | ' + n.contentSnippet : ''} (${n.link})`)\n  .join('\\n') || 'sem notícias';\n\n// Dólar: BCB (5a Dolar BCB)\nconst dol = $('5a Dolar BCB').all().map(i => i.json);\nconst ult = dol[dol.length - 1];\nconst ant = dol[dol.length - 2];\nconst variacao = ult && ant ? ((Number(ult.valor) / Number(ant.valor) - 1) * 100).toFixed(2) : null;\nconst linhaDolar = ult\n  ? `Dólar (venda, BCB): R$ ${ult.valor} em ${ult.data}${variacao !== null ? ` (${variacao}% vs. dia anterior)` : ''}`\n  : 'Dólar: sem dado';\n\n// Ibovespa: brapi (5b brapi)\nconst br = $('5b brapi').first().json.results?.[0];\nconst ibov = br?.regularMarketPrice\n  ? `Ibovespa: ${br.regularMarketPrice} (${br.regularMarketChangePercent}% no dia)`\n  : 'Ibovespa: sem dado';\n\n// Focus (6 Focus)\nconst focusRaw = $('6 Focus').first().json.value || [];\nconst dataMax = focusRaw.reduce((m, f) => (f.Data > m ? f.Data : m), '');\nconst focusLinhas = focusRaw\n  .filter(f => f.Data === dataMax && ['2026', '2027'].includes(String(f.DataReferencia)))\n  .map(f => `${f.Indicador} ${f.DataReferencia}: ${f.Mediana}%`)\n  .join('\\n') || 'sem dado';\n\nconst prompt = `Hoje é ${hoje}. Você é um analista econômico. Use SOMENTE os dados abaixo.\nSe faltar algum dado, escreva \"sem dado\". Não invente números.\nEscreva em português, no máximo 350 palavras, com estas seções:\n1) Mercado global e Brasil (3 tópicos)\n2) Política brasileira: o que mudou de ontem para hoje (3 tópicos)\n3) Guerras e geopolítica (3 tópicos)\n4) Projeções Focus: PIB, IPCA e Selic (uma linha por indicador, citando a data da pesquisa)\n5) Preços: câmbio e Ibovespa\nCite o link de cada notícia usada.\n\n[NOTÍCIAS]\n${noticias}\n\n[PREÇOS]\n${linhaDolar}\n${ibov}\n\n[FOCUS, pesquisa de ${dataMax}]\n${focusLinhas}`;\n\nreturn [{ json: { prompt } }];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1040,
+        -256
+      ],
+      "id": "94acb802-1376-4dac-9915-eaca4756a4eb",
+      "name": "Code in JavaScript"
+    },
+    {
+      "parameters": {
+        "url": "https://api.bcb.gov.br/dados/serie/bcdata.sgs.1/dados/ultimos/2?formato=json",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        432,
+        -176
+      ],
+      "id": "44a35da3-7a58-4d9e-a115-1072a463d38b",
+      "name": "5a Dolar BCB"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ contents: [{ parts: [{ text: $json.prompt }] }] }) }}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        1248,
+        -256
+      ],
+      "id": "5c3cdc7e-e955-4003-9bc1-66c13ce2b631",
+      "name": "HTTP Request",
+      "retryOnFail": true,
+      "waitBetweenTries": 5000,
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "YIagVYCOaXpqK9MF",
+          "name": "Header Auth account 4"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "const texto = ($input.first().json.candidates?.[0]?.content?.parts?.map(p => p.text).join('') || 'Erro: resposta vazia do Gemini')\n  .replace(/\\\\n/g, '\\n')\n  .replace(/\\*\\*/g, '')\n  .replace(/^#+\\s*/gm, '')\n  .replace(/\\[([^\\]]+)\\]\\((https?:\\/\\/[^)]+)\\)/g, '$1: $2');\nconst LIMITE = 4000;\nconst partes = [];\nfor (let i = 0; i < texto.length; i += LIMITE) {\n  partes.push({ json: { chunk: texto.slice(i, i + LIMITE) } });\n}\nreturn partes;"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1504,
+        -256
+      ],
+      "id": "61a5dcab-cca1-4784-92fb-82c454f05909",
+      "name": "Code in JavaScript1"
+    },
+    {
+      "parameters": {
+        "url": "https://brapi.dev/api/quote/^BVSP",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        272,
+        0
+      ],
+      "id": "ed4aec7d-2f99-47ba-9407-5ee0fd0751ef",
+      "name": "5b brapi",
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "nv8KeJiOj1xxcL6Z",
+          "name": "Header Auth account 3"
+        }
+      }
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Schedule Trigger": {
+      "main": [
+        [
+          {
+            "node": "2 Code",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "5a Dolar BCB",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "6 Focus",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "5b brapi",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "2 Code": {
+      "main": [
+        [
+          {
+            "node": "3 RSS Read",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "3 RSS Read": {
+      "main": [
+        [
+          {
+            "node": "4 Filtro",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "4 Filtro": {
+      "main": [
+        [
+          {
+            "node": "Merge",
+            "type": "main",
+            "index": 3
+          }
+        ]
+      ]
+    },
+    "6 Focus": {
+      "main": [
+        [
+          {
+            "node": "Merge",
+            "type": "main",
+            "index": 2
+          }
+        ]
+      ]
+    },
+    "Merge": {
+      "main": [
+        [
+          {
+            "node": "Code in JavaScript",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "5a Dolar BCB": {
+      "main": [
+        [
+          {
+            "node": "Merge",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code in JavaScript": {
+      "main": [
+        [
+          {
+            "node": "HTTP Request",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "HTTP Request": {
+      "main": [
+        [
+          {
+            "node": "Code in JavaScript1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code in JavaScript1": {
+      "main": [
+        [
+          {
+            "node": "Send a text message",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "5b brapi": {
+      "main": [
+        [
+          {
+            "node": "Merge",
+            "type": "main",
+            "index": 1
+          }
+        ]
+      ]
+    }
+  },
+  "active": true,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate",
+    "timeSavedMode": "fixed",
+    "timezone": "America/Sao_Paulo",
+    "callerPolicy": "workflowsFromSameOwner",
+    "availableInMCP": false
+  },
+  "versionId": "a8ed9508-fdfd-4122-bccb-2cd12a06754c",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "c4b67600add0dc4ac4ba8fec867340de1e7f0b6fd28ac63f05676b4cf3f51781"
+  },
+  "id": "t7U2CtfB4cIvUZbM",
+  "tags": []
+}
