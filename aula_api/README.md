@@ -1,65 +1,51 @@
-# 🍹 API Casa de Sucos
+# API Casa de Sucos
 
-API desenvolvida em Python com **FastAPI** para o gerenciamento de uma Casa de Sucos. A aplicação integra-se à API pública [Fruityvice](https://www.fruityvice.com/) para consultar dados nutricionais de frutas (baseados em porções de 100 g) e calcular automaticamente o total de calorias e açúcar de cada suco cadastrado.
+API desenvolvida em Python com FastAPI para gerenciar o cadastro de sucos e consultar informações nutricionais de frutas. A aplicação consome dados da API pública [Fruityvice](https://fruityvice.com) para calcular automaticamente o total de calorias e açúcar de cada receita (considerando 100 g por fruta).
 
----
+## Tecnologias
 
-## 🚀 Tecnologias Utilizadas
+* Python 3
+* FastAPI
+* Uvicorn
+* Requests
+* Pydantic
 
-* **Python 3**
-* **FastAPI** — Framework web para construção da API.
-* **Uvicorn** — Servidor ASGI para execução da aplicação.
-* **Requests** — Biblioteca para consumo da API externa Fruityvice.
-* **Pydantic** — Validação e tipagem dos dados de entrada (`SucoNovo`).
+## Como rodar o projeto
 
----
-
-## ⚙️ Como Instalar e Executar
-
-### 1. Acesse a pasta do projeto
+1. Acesse a pasta do projeto pelo terminal:
 ```bash
-cd GC_IA_Dados_2026
+cd aula_api
 ```
 
-### 2. Crie e ative o ambiente virtual
-**No macOS / Linux:**
+2. Crie e ative o ambiente virtual:
 ```bash
+# macOS / Linux
 python3 -m venv .venv
 source .venv/bin/activate
-```
 
-**No Windows:**
-```bash
+# Windows
 python -m venv .venv
 .venv\Scripts\activate
 ```
 
-### 3. Instale as dependências
+3. Instale as dependências:
 ```bash
 pip install -r requirements.txt
 ```
-*(Caso ainda não tenha o arquivo `requirements.txt`, instale diretamente com: `pip install fastapi uvicorn requests pydantic`)*
 
-### 4. Inicie o servidor
-Execute o comando abaixo substituindo `api` pelo nome exato do seu arquivo `.py`, caso seja diferente:
+4. Inicie o servidor local (ajuste `api` caso o seu arquivo `.py` tenha outro nome):
 ```bash
 uvicorn api:app --reload
 ```
 
-Após iniciar, acesse:
-* **URL Base da API:** `http://127.0.0.1:8000`
-* **Documentação Interativa (Swagger):** `http://127.0.0`
+Com o servidor rodando, a API fica acessível em `http://127.0.0.1:8000` e a interface de testes (Swagger) em `http://127.0.0`.
 
----
+## Endpoints
 
-## 📌 Endpoints da API
+### `GET /frutas/{nome}`
+Busca uma fruta pelo nome em inglês na Fruityvice (ex: `banana`, `strawberry`) e retorna apenas nome, calorias e açúcar referentes a uma porção de 100 g.
 
-### 1. Consultar Fruta
-* **Método:** `GET`
-* **Rota:** `/frutas/{nome}`
-* **Descrição:** Consulta uma fruta na API Fruityvice (informar o nome em inglês, como `banana` ou `strawberry`) e retorna nome, calorias e açúcar referentes a 100 g.
-
-**Exemplo de Resposta (`200 OK`):**
+Exemplo de resposta (`200 OK`):
 ```json
 {
   "nome": "Banana",
@@ -68,14 +54,10 @@ Após iniciar, acesse:
 }
 ```
 
----
+### `POST /sucos`
+Recebe o nome do suco, uma lista de frutas e a descrição do sabor. Consulta cada fruta na API externa, soma as calorias e o açúcar e salva o registro em memória.
 
-### 2. Cadastrar Suco
-* **Método:** `POST`
-* **Rota:** `/sucos`
-* **Descrição:** Recebe os dados do suco, consulta 100 g de cada fruta informada na Fruityvice, calcula o total de calorias e açúcar, armazena em memória e retorna o suco criado.
-
-**Corpo da Requisição (JSON):**
+Corpo da requisição:
 ```json
 {
   "nome": "Vitamina Tropical",
@@ -84,7 +66,7 @@ Após iniciar, acesse:
 }
 ```
 
-**Exemplo de Resposta (`201 Created`):**
+Exemplo de resposta (`201 Created`):
 ```json
 {
   "id": 1,
@@ -99,14 +81,10 @@ Após iniciar, acesse:
 }
 ```
 
----
+### `GET /sucos`
+Retorna a lista com todos os sucos cadastrados na sessão atual e seus totais nutricionais.
 
-### 3. Listar Sucos Cadastrados
-* **Método:** `GET`
-* **Rota:** `/sucos`
-* **Descrição:** Retorna todos os sucos cadastrados na sessão atual com suas respectivas informações nutricionais.
-
-**Exemplo de Resposta (`200 OK`):**
+Exemplo de resposta (`200 OK`):
 ```json
 [
   {
@@ -123,19 +101,7 @@ Após iniciar, acesse:
 ]
 ```
 
----
+## Erros tratados
 
-## ⚠️ Tratamento de Erros
-
-* **`404 Not Found`:** Retornado quando uma fruta informada na consulta ou na lista de ingredientes do suco não existe na base da Fruityvice.
-  ```json
-  {
-    "detail": "Fruta não encontrada"
-  }
-  ```
-* **`502 Bad Gateway`:** Retornado caso ocorra alguma falha de comunicação com o serviço externo da Fruityvice.
-  ```json
-  {
-    "detail": "Erro na consulta externa"
-  }
-  ```
+* `404 Not Found`: devolvido quando alguma fruta informada na busca ou na receita não existe na base da Fruityvice (`{"detail": "Fruta não encontrada"}`).
+* `502 Bad Gateway`: devolvido caso a API da Fruityvice apresente falha de conexão (`{"detail": "Erro na consulta externa"}`).
