@@ -38,14 +38,14 @@ O banco SQLite (`personagens.db`) é criado automaticamente na primeira execuç�
 
 ## Modelo de personagem
 
-| Campo  | Tipo    | Regra                              |
-|--------|---------|------------------------------------|
-| id     | inteiro | gerado automaticamente             |
-| nome   | texto   | obrigatório                        |
-| casa   | texto   | obrigatório (ex.: Stark)           |
-| titulo | texto   | opcional (ex.: Rei do Norte)       |
-| idade  | inteiro | opcional, não pode ser negativa    |
-| vivo   | booleano| padrão true                        |
+| Campo | Tipo | Regra |
+|---|---|---|
+| `id` | inteiro | gerado automaticamente |
+| `nome` | texto | obrigatório |
+| `casa` | texto | obrigatório (ex.: Stark) |
+| `titulo` | texto | opcional (ex.: Rei do Norte) |
+| `idade` | inteiro | opcional, não pode ser negativa |
+| `vivo` | booleano | padrão `true` |
 
 Exemplo:
 
@@ -61,44 +61,29 @@ Exemplo:
 
 ## Endpoints
 
-| Método | Rota                    | O que faz                                   | Status esperado        |
-|--------|-------------------------|---------------------------------------------|------------------------|
-| POST   | /personagens            | cadastra um personagem                      | 201                    |
-| GET    | /personagens            | lista todos (filtro opcional ?casa=Stark)   | 200                    |
-| GET    | /personagens/{id}       | busca um personagem                         | 200, ou 404 se não existir |
-| PUT    | /personagens/{id}       | atualiza um personagem (campos enviados)    | 200, ou 404 se não existir |
-| DELETE | /personagens/{id}       | remove um personagem                        | 204, ou 404 se não existir |
+| Método | Rota | O que faz | Status esperado |
+|---|---|---|---|
+| POST | `/personagens` | cadastra um personagem | 201 |
+| GET | `/personagens` | lista todos (filtro opcional `?casa=Stark`) | 200 |
+| GET | `/personagens/{id}` | busca um personagem | 200, ou 404 se não existir |
+| PUT | `/personagens/{id}` | atualiza um personagem (campos enviados) | 200, ou 404 se não existir |
+| DELETE | `/personagens/{id}` | remove um personagem | 204, ou 404 se não existir |
 
 Dados inválidos, como nome ausente ou idade negativa, retornam 422.
 
 ## Testes pelo Swagger
 
-Todas as rotas foram testadas pela página `/docs`.
-
-### POST /personagens
-
-![Cadastro de personagem](prints/post.png)
-
-### GET /personagens
-
-![Listagem de personagens](prints/get.png)
-
-### PUT /personagens/{id}
-
-![Atualização de personagem](prints/put.png)
-
-### DELETE /personagens/{id}
-
-![Remoção de personagem](prints/delete.png)
+Todas as rotas foram testadas pela página `/docs`. Os prints de cada caso, com a descrição do que aconteceu, estão no arquivo [Testes pelo Swagger](prints/Testes_Swagger.pdf).
 
 ## Estrutura do projeto
 
 ```
 crud/
-├── main.py          # rotas da API
-├── models.py        # modelos de dados e validação
-├── database.py      # conexão com o SQLite
-├── requirements.txt # dependências
-├── prints/          # imagens da documentação
+├── main.py           # rotas da API
+├── models.py         # modelos de dados e validação
+├── database.py       # conexão com o SQLite
+├── requirements.txt  # dependências
+├── prints/
+│   └── Testes_Swagger.pdf
 └── README.md
 ```
